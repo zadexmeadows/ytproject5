@@ -1,0 +1,380 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background: #f8fafc;
+  color: #111827;
+}
+
+.dark body {
+  background: #0b1220;
+  color: #f9fafb;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 8px;
+}
+
+/* Android-wrapper-only layout adjustments. Normal browsers never receive this class. */
+html.android-app {
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  touch-action: pan-y pinch-zoom;
+}
+
+html.android-app body {
+  width: 100%;
+  max-width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  overflow-x: clip;
+  overflow-y: visible;
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  touch-action: pan-y pinch-zoom;
+}
+
+html.android-app .app-shell,
+html.android-app .app-shell-content,
+html.android-app .app-main,
+html.android-app .app-main > *,
+html.android-app .app-panel,
+html.android-app .app-page-header,
+html.android-app .app-live-chat-page,
+html.android-app .app-live-chat-controls {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+html.android-app .app-main :where(.grid, .flex) > *,
+html.android-app .app-panel-header > *,
+html.android-app .app-page-header > *,
+html.android-app .app-header > * {
+  min-width: 0;
+}
+
+html.android-app .app-main :where(img, video, canvas, svg, iframe) {
+  max-width: 100%;
+}
+
+html.android-app .app-main :where(input, select, textarea, button) {
+  max-width: 100%;
+}
+
+html.android-app .app-main :where(p, pre, code, td, th, a),
+html.android-app .app-panel-header,
+html.android-app .app-page-header {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+html.android-app button,
+html.android-app a,
+html.android-app input,
+html.android-app select,
+html.android-app textarea {
+  touch-action: manipulation;
+}
+
+html.android-app .app-main button,
+html.android-app .app-header button,
+html.android-app .app-sidebar a,
+html.android-app .app-sidebar button {
+  min-height: 44px;
+}
+
+html.android-app input,
+html.android-app select,
+html.android-app textarea {
+  font-size: max(16px, 1em);
+}
+
+html.android-app .overflow-x-auto {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: visible;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
+html.android-app .app-chat-feed-body {
+  max-width: 100%;
+  overflow-x: clip;
+  overscroll-behavior-y: auto;
+  touch-action: pan-y;
+}
+
+html.android-app .app-sidebar[data-sidebar-open='false'] {
+  display: none;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+html.android-app .app-sidebar[data-sidebar-open='true'] {
+  display: block;
+  pointer-events: auto;
+  visibility: visible;
+}
+
+html.android-app .app-sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: block;
+  border: 0;
+  background: rgb(15 23 42 / 45%);
+  touch-action: manipulation;
+}
+
+html.android-app .app-panel-header {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+html.android-app .app-panel-header > :last-child {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+html.android-app [role='dialog'] {
+  max-width: calc(100vw - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+}
+
+@media (max-width: 640px) {
+  html.android-app .app-main {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+    padding-bottom: 1rem;
+  }
+
+  html.android-app aside {
+    max-width: min(18rem, calc(100vw - 2rem));
+  }
+
+  html.android-app table {
+    font-size: 0.8125rem;
+  }
+
+}
+
+@media (max-width: 900px) {
+  html.android-app .app-users-table-scroll {
+    overflow: visible;
+    border: 0;
+  }
+
+  html.android-app .app-users-table {
+    width: 100%;
+    min-width: 0;
+  }
+
+  html.android-app .app-users-table-header {
+    display: none;
+  }
+
+  html.android-app .app-users-table-row {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+    padding: 1rem;
+    border: 1px solid rgb(226 232 240);
+    border-radius: 0.75rem;
+  }
+
+  html.android-app.dark .app-users-table-row {
+    border-color: rgb(30 41 59);
+  }
+
+  html.android-app .app-users-session-field {
+    display: grid;
+    grid-template-columns: minmax(5.5rem, auto) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+
+  html.android-app .app-users-session-field::before {
+    content: attr(data-label);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: rgb(100 116 139);
+    text-transform: uppercase;
+  }
+
+  html.android-app .app-users-session-field > div {
+    overflow: visible;
+    text-align: right;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  html.android-app .app-users-table-actions {
+    justify-content: flex-start;
+    padding-top: 0.25rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  html.android-app .app-sidebar[data-sidebar-open='false'] {
+    display: block;
+    pointer-events: auto;
+    visibility: visible;
+  }
+}
+
+.app-main:has(.app-live-chat-page) {
+  max-width: none;
+  padding-block: .75rem;
+}
+
+.app-live-chat-page {
+  height: calc(100dvh - 1.5rem);
+}
+
+.chat-tool {
+  @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium text-slate-700 transition-colors hover:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 sm:px-3 sm:text-sm;
+}
+
+.chat-tool[aria-expanded="true"] {
+  @apply border-blue-400 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950 dark:text-blue-200;
+}
+
+.app-live-chat-controls {
+  @apply max-h-[42dvh] shrink-0 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900;
+}
+
+.app-live-chat-controls label {
+  @apply grid min-w-0 gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400;
+}
+
+.app-live-chat-controls :is(select, input) {
+  @apply min-w-0 font-normal text-slate-900 dark:text-slate-100;
+}
+
+.app-chat-feed .app-chat-feed-body {
+  container-type: inline-size;
+}
+
+.app-chat-feed .chat-entry {
+  grid-template-columns: 3.875rem 22px clamp(8rem, 19%, 9.5rem) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.5rem;
+  border: 0;
+  border-radius: 0.4rem;
+  padding: 0.25rem 0.375rem;
+  margin-top: 0;
+  box-shadow: inset 0 -1px rgb(148 163 184 / 0.09);
+}
+
+.app-chat-feed .chat-entry[aria-current="true"] {
+  background: #172d53;
+  box-shadow: inset 3px 0 #60a5fa;
+}
+
+.app-chat-feed .chat-entry + .chat-entry {
+  margin-top: 0;
+}
+
+.app-chat-feed .chat-entry > :first-child {
+  width: 22px;
+  height: 22px;
+  font-size: 0.75rem;
+}
+
+.app-chat-feed .chat-entry-body,
+.app-chat-feed .chat-entry-meta {
+  display: contents;
+}
+
+.app-chat-feed .chat-entry-time {
+  grid-area: 1 / 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.app-chat-feed .chat-entry-author {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.app-chat-feed .chat-entry-author > span:first-child {
+  max-width: 100%;
+  color: #b6c4d6;
+  font-weight: 500;
+}
+
+.app-chat-feed .chat-entry-body > p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-chat-feed .chat-entry-source {
+  display: none;
+}
+
+@container (max-width: 540px) {
+  .app-chat-feed .chat-entry {
+    grid-template-columns: 3.5rem 28% minmax(0, 1fr);
+    column-gap: 0.375rem;
+    min-height: 2rem;
+    padding-inline: 0;
+  }
+
+  .app-chat-feed .chat-entry > :first-child {
+    display: none;
+  }
+
+  .app-chat-feed .chat-entry-time {
+    font-size: 0.6875rem;
+  }
+}
