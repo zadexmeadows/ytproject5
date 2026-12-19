@@ -1,0 +1,36 @@
+services:
+  caddy:
+    environment:
+      LIGHTSAIL_IP: ${LIGHTSAIL_IP:?Set LIGHTSAIL_IP to the public IPv4 address}
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/lightsail/Caddyfile:/etc/caddy/Caddyfile:ro
+  web:
+    image: ytproject5-web:lightsail
+    build:
+      dockerfile: deploy/lightsail/Dockerfile
+      target: web
+    environment:
+      NEXT_TELEMETRY_DISABLED: "1"
+  api:
+    image: ytproject5-api:lightsail
+    build:
+      dockerfile: deploy/lightsail/Dockerfile
+      target: api
+    environment:
+      WEB_ORIGIN: "https://${LIGHTSAIL_IP}"
+      LOG_LEVEL: warn
+  worker:
+    image: ytproject5-worker:lightsail
+    environment:
+      HEADLESS_BROWSER: "false"
+    command: ["xvfb-run", "-a", "npm", "run", "start", "-w", "@ytbot/worker"]
+    build:
+      dockerfile: deploy/lightsail/Dockerfile
+      target: worker
+  exports:
+    image: ytproject5-worker:lightsail
+    build: !reset null
+    pull_policy: never

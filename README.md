@@ -2,6 +2,23 @@
 
 Separate staging build based on the original Oracle source snapshot. No YouTube Data API credential, OAuth login, private feed or browser profile is needed. The reader opens a public YouTube live chat in headless Chromium. Firebase push is optional and disabled by default.
 
+## Deploy on Lightsail
+
+For a new Ubuntu host, use a static public IPv4 address, open TCP ports 80 and 443, and install Node 22, Docker with BuildKit and Compose v2.24.4 or newer. Run the following from the repository root. Replace the sample email and documentation IP with your own values.
+
+```sh
+node setup.mjs admin@example.com
+printf '\nLIGHTSAIL_IP=192.0.2.10\n' >> .env
+docker compose -f compose.yaml -f compose.lightsail.yaml build api web worker
+docker compose -f compose.yaml -f compose.lightsail.yaml up -d --no-build --wait
+```
+
+Keep `.env` private and save the generated `SEED_ADMIN_PASSWORD` in your password manager. Open `https://<your-ip>/login` after Caddy obtains its certificate. Change the initial password under Settings → Admin Profile. Check `/api/health` and `/api/health/capture` over HTTPS.
+
+The Lightsail override uses `LIGHTSAIL_IP` for Caddy and the API origin. Caddy manages short-lived Let's Encrypt certificates and redirects HTTP to HTTPS. Only Caddy publishes ports. The worker runs full Chromium on an internal virtual display (Xvfb) because the headless shell can receive an unsupported-browser notice on YouTube. The export service uses the same worker image.
+
+Use both Compose files on every Lightsail command. On an existing installation, back up the database, Redis journal and private configuration before updating. Preserve the original project name, volumes and `.env`. Add `LIGHTSAIL_IP` once if missing. Explicit `-f` arguments bypass a legacy `compose.override.yaml`. If you already applied local patches, reconcile them with the tracked files before pulling.
+
 ## Start an isolated instance
 
 Use Node 22 and Docker with Compose v2 on a machine with Docker access. Run from the extracted project directory.

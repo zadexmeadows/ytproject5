@@ -595,6 +595,7 @@ function ChatMessageItem({
   const Component = onClick ? 'button' : 'div';
   const authorName = message.authorName || message.author?.displayName || 'System';
   const avatarUrl = message.author?.avatarUrl ?? message.authorAvatarUrl;
+  const streamLabel = getStreamLabel(message);
 
   return (
     <Component
@@ -602,7 +603,7 @@ function ChatMessageItem({
       aria-current={highlighted ? 'true' : undefined}
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      title={getStreamLabel(message) || undefined}
+      title={streamLabel || undefined}
       className={clsx(
         'chat-entry grid w-full items-start rounded-xl text-left transition',
         tight ? 'grid-cols-[30px_1fr] gap-2.5 px-2 py-1.5' : 'grid-cols-[36px_1fr] gap-3',
@@ -629,6 +630,18 @@ function ChatMessageItem({
           >
             {formatChatTime(message.capturedAt)}
           </span>
+          {streamLabel && (
+            <span
+              className={clsx(
+                'chat-entry-source truncate',
+                streamColor(message.stream?.videoId || message.videoId || streamLabel),
+              )}
+              title={streamLabel}
+            >
+              <span className="sr-only">Stream </span>
+              <bdi>{streamLabel}</bdi>
+            </span>
+          )}
           <span className="chat-entry-author contents">
             <span
               title={authorName}
@@ -653,16 +666,6 @@ function ChatMessageItem({
           compact={compact}
           tight={tight}
         />
-        {getStreamLabel(message) ? (
-          <div
-            className={clsx(
-              'chat-entry-source truncate text-slate-500',
-              tight ? 'mt-0.5 text-[11px]' : 'mt-1 text-xs',
-            )}
-          >
-            {getStreamLabel(message)}
-          </div>
-        ) : null}
       </div>
     </Component>
   );
@@ -915,8 +918,25 @@ function formatMessageDate(value: string) {
 
 function getStreamLabel(message: ChatFeedMessage) {
   return (
-    message.stream?.title ?? message.streamTitle ?? message.stream?.videoId ?? message.videoId ?? ''
+    message.stream?.title?.trim() || message.streamTitle?.trim() ||
+    message.stream?.videoId || message.videoId || ''
   );
+}
+
+const streamColors = [
+  'bg-sky-400/15 text-sky-200',
+  'bg-rose-400/15 text-rose-200',
+  'bg-amber-400/15 text-amber-200',
+  'bg-indigo-400/15 text-indigo-200',
+  'bg-teal-400/15 text-teal-200',
+  'bg-violet-400/15 text-violet-200',
+];
+
+// Use the video ID so filtering, reordering and renaming keep the same color.
+function streamColor(key: string) {
+  let hash = 0;
+  for (const char of key) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+  return streamColors[hash % streamColors.length];
 }
 
 function badgeTypes(rawBadges: unknown) {
