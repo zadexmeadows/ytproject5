@@ -2,6 +2,10 @@
 
 Separate staging build based on the original Oracle source snapshot. No YouTube Data API credential, OAuth login, private feed or browser profile is needed. The reader opens a public YouTube live chat in headless Chromium. Firebase push is optional and disabled by default.
 
+## UI development
+
+The project includes [Emil Kowalski's skills](https://github.com/emilkowalski/skills/tree/82d613b20ae1ef6e8c1951232d8f8edabf784f95/skills) in [`.agents/skills`](.agents/skills), under the [MIT license](.agents/LICENSE.emilkowalski). Open the repository root in Codex to use them. For example, ask `$prototype` for three Live Chat layouts or `$break-ui` to check how long usernames wrap. See [AGENTS.md](AGENTS.md) for project guidance. The skills are development tools and stay outside the Docker build.
+
 ## Deploy on Lightsail
 
 For a new Ubuntu host, use a static public IPv4 address, open TCP ports 80 and 443, and install Node 22, Docker with BuildKit and Compose v2.24.4 or newer. Run the following from the repository root. Replace the sample email and documentation IP with your own values.
