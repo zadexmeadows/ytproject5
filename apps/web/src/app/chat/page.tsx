@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, UIEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, UIEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowDown,
@@ -23,7 +23,7 @@ import { DashboardShell } from '@/components/DashboardShell';
 import { Button } from '@/components/Button';
 import { apiFetch } from '@/lib/api';
 import { useRealtime } from '@/components/RealtimeProvider';
-import { ChatFeed } from '@/components/ChatFeed';
+import { ChatFeed, streamColor } from '@/components/ChatFeed';
 import { formatDate, formatTime, parsePakistanDateTimeInput } from '@/lib/format';
 
 interface MessageRow {
@@ -55,7 +55,6 @@ interface ChatAuthor {
   displayName: string;
   authorChannelId: string | null;
   avatarUrl: string | null;
-  _count?: { messages: number };
 }
 
 interface MessagePart {
@@ -65,6 +64,10 @@ interface MessagePart {
   src?: string | null;
 }
 
+function atFeedBottom(feed: HTMLDivElement) {
+  return feed.scrollHeight - feed.clientHeight - feed.scrollTop <= 1;
+}
+
 export default function ChatPage() {
   const router = useRouter();
   const [messages, setMessages] = useState<MessageRow[]>([]);
@@ -72,9 +75,12 @@ export default function ChatPage() {
   const [selected, setSelected] = useState<MessageRow | null>(null);
   const [tool, setTool] = useState<'filters' | 'extract' | null>(null);
   const [livePaused, setLivePaused] = useState(false);
-  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
-  const [unseenMessages, setUnseenMessages] = useState(0);
+  // Keep the rows being read stable even when the live buffer rolls over.
+  const [reading, setReading] = useState<MessageRow[] | null>(null);
   const [selectedStreamId, setSelectedStreamId] = useState('');
+  const [query, setQuery] = useState('');
+  const search = query.trim().toLowerCase();
+  const loadId = useRef(0);
   const [selectedAuthors, setSelectedAuthors] = useState<ChatAuthor[]>([]);
   const [userQuery, setUserQuery] = useState('');
   const [userResults, setUserResults] = useState<ChatAuthor[]>([]);
@@ -85,11 +91,9 @@ export default function ChatPage() {
     to: '',
   });
   const [extractError, setExtractError] = useState('');
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  const renderedMessages = useRef(messages);
   const feedScrollRef = useRef<HTMLDivElement>(null);
-  const stickToBottomRef = useRef(true);
-  const lastScrollTopRef = useRef(0);
-  const followFrameRef = useRef<number | null>(null);
   const selectedAuthorIds = useMemo(
     () => new Set(selectedAuthors.map((author) => author.id)),
     [selectedAuthors],
@@ -103,17 +107,23 @@ export default function ChatPage() {
     [selectedAuthors],
   );
 
+  const matches = useCallback((m: MessageRow) =>
+    (!selectedStreamId || m.streamId === selectedStreamId) && messageMatchesSelectedAuthors(m) &&
+    (!search || [m.authorName, m.messageText, m.streamTitle, m.videoId]
+      .some(value => value?.toLowerCase().includes(search))),
+    [messageMatchesSelectedAuthors, search, selectedStreamId]);
   const visibleMessages = useMemo(
-    () => messages.filter((message) => messageMatchesSelectedAuthors(message)),
-    [messageMatchesSelectedAuthors, messages],
+    () => (reading ?? messages).filter(matches),
+    [reading, messages, matches],
   );
 
   const load = useCallback(async () => {
+    const request = ++loadId.current;
     const params = new URLSearchParams();
     if (selectedStreamId) params.set('streamId', selectedStreamId);
     params.set('pageSize', '200');
     const data = await apiFetch<{ messages: MessageRow[] }>(`/messages?${params}`);
-    setMessages(data.messages.reverse());
+    if (request === loadId.current) setMessages(data.messages.reverse());
   }, [selectedStreamId]);
 
   useEffect(() => {
@@ -121,9 +131,6 @@ export default function ChatPage() {
   }, []);
 
   useEffect(() => {
-    stickToBottomRef.current = true;
-    setShowJumpToLatest(false);
-    setUnseenMessages(0);
     void load();
   }, [load]);
 
@@ -181,102 +188,65 @@ export default function ChatPage() {
           return;
         }
 
-        if (event.type !== 'chat.message' || livePaused) return;
+        if (event.type !== 'chat.message') return;
         const data = JSON.parse(event.data) as {
           payload: MessageRow;
         };
         const message = data.payload as MessageRow;
+        if (livePaused) return;
         if (selectedStreamId && message.streamId !== selectedStreamId) return;
 
-        setMessages((current) => [...current.slice(-249), message]);
-        if (!stickToBottomRef.current && messageMatchesSelectedAuthors(message)) {
-          setUnseenMessages((count) => count + 1);
+        // WebKit may deliver scroll events after an incoming message.
+        const feed = feedScrollRef.current;
+        if (following.current && feed && !atFeedBottom(feed)) {
+          following.current = false;
+          setReading(renderedMessages.current);
         }
+        setMessages((current) => [...current.slice(-249), message]);
       },
-      [livePaused, messageMatchesSelectedAuthors, selectedStreamId],
+      [livePaused, selectedStreamId],
     ),
   );
 
-  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
-    const element = feedScrollRef.current;
-    if (!element) return;
-    element.scrollTo({ top: element.scrollHeight, behavior });
-  }, []);
+  useLayoutEffect(() => {
+    following.current = true;
+    setReading(null);
+  }, [selectedStreamId]);
 
-  const scheduleBottomFollow = useCallback(
-    (behavior: ScrollBehavior = 'smooth') => {
-      if (followFrameRef.current !== null) {
-        window.cancelAnimationFrame(followFrameRef.current);
-      }
-      followFrameRef.current = window.requestAnimationFrame(() => {
-        followFrameRef.current = null;
-        scrollToBottom(behavior);
-      });
-    },
-    [scrollToBottom],
-  );
+  const handleFeedScroll = (event: UIEvent<HTMLDivElement>) => {
+    const feed = event.currentTarget;
+    const atBottom = atFeedBottom(feed);
+    following.current = atBottom;
+    if (atBottom) setReading(null);
+    else if (!reading) setReading(messages);
+  };
 
-  const handleFeedScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
-    const element = event.currentTarget;
-    const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight <= 80;
-    const scrollingUp = element.scrollTop < lastScrollTopRef.current - 6;
-    lastScrollTopRef.current = element.scrollTop;
+  useLayoutEffect(() => {
+    const feed = feedScrollRef.current;
+    renderedMessages.current = reading ?? messages;
+    if (feed && !reading && following.current) feed.scrollTop = feed.scrollHeight;
+  }, [visibleMessages, reading, messages]);
 
-    if (nearBottom) {
-      stickToBottomRef.current = true;
-      setShowJumpToLatest(false);
-      setUnseenMessages(0);
-      return;
-    }
-
-    if (scrollingUp) {
-      stickToBottomRef.current = false;
-      setShowJumpToLatest(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!stickToBottomRef.current) return;
-    scheduleBottomFollow('smooth');
-  }, [scheduleBottomFollow, visibleMessages]);
-
-  useEffect(() => {
-    return () => {
-      if (followFrameRef.current !== null) {
-        window.cancelAnimationFrame(followFrameRef.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     const feed = feedScrollRef.current;
     if (!feed) return;
+    let height = feed.clientHeight;
     const observer = new ResizeObserver(() => {
-      if (stickToBottomRef.current) scheduleBottomFollow('auto');
+      if (feed.clientHeight === height) return;
+      height = feed.clientHeight;
+      if (following.current) feed.scrollTop = feed.scrollHeight;
+      else if (feed.scrollHeight <= height) {
+        following.current = true;
+        setReading(null);
+      }
     });
     observer.observe(feed);
     return () => observer.disconnect();
-  }, [scheduleBottomFollow]);
-
-  const followLatest = () => {
-    stickToBottomRef.current = true;
-    setShowJumpToLatest(false);
-    setUnseenMessages(0);
-    scheduleBottomFollow('smooth');
-  };
+  }, []);
 
   const toggleDisplayPause = () => {
-    setLivePaused((paused) => {
-      const nextPaused = !paused;
-      if (paused) {
-        void load().then(() => {
-          if (stickToBottomRef.current) {
-            window.requestAnimationFrame(() => scrollToBottom('smooth'));
-          }
-        });
-      }
-      return nextPaused;
-    });
+    if (livePaused) void load();
+    setLivePaused(!livePaused);
   };
 
   function addSelectedAuthor(author: ChatAuthor) {
@@ -326,21 +296,20 @@ export default function ChatPage() {
   return (
     <DashboardShell hideHeader mainClassName="max-w-none px-3 py-3 sm:px-4 lg:px-5">
       <div
-        className="app-live-chat-page flex min-w-0 flex-col gap-2"
+        className="app-live-chat-page flex min-w-0 flex-col gap-1"
         onKeyDown={(event) => {
           if (event.key === 'Escape') setTool(null);
         }}
       >
-        <div className="flex items-center gap-1.5 pl-11 lg:pl-0">
-          <h1 className="mr-auto hidden items-center gap-2 font-semibold sm:flex">
-            <span
-              className={clsx(
-                'h-2 w-2 rounded-full',
-                livePaused ? 'bg-amber-400' : 'bg-emerald-400',
-              )}
-            />
+        <div className="ledger-tools">
+          <h1 className="font-semibold tracking-tight">
             {livePaused ? 'Feed paused' : 'Live Chat'}
           </h1>
+          <label className="ledger-search">
+            <Search size={17} aria-hidden />
+            <input type="search" value={query} aria-label="Search recent messages"
+              placeholder="Search messages" onChange={e => setQuery(e.target.value)} />
+          </label>
           {(
             [
               {
@@ -355,12 +324,14 @@ export default function ChatPage() {
               key={id}
               type="button"
               aria-controls={'chat-' + id}
+              aria-label={label}
+              title={label}
               aria-expanded={tool === id}
               className="chat-tool"
               onClick={() => setTool((current) => (current === id ? null : id))}
             >
-              <Icon size={15} className="hidden sm:block" />
-              {label}
+              <Icon size={17} />
+              <span className="hidden xl:inline">{label}</span>
               {id === 'filters' && (selectedStreamId || selectedAuthors.length > 0) ? (
                 <span className="rounded-full bg-blue-600 px-1.5 text-xs text-white">
                   {Number(Boolean(selectedStreamId)) + selectedAuthors.length}
@@ -368,7 +339,7 @@ export default function ChatPage() {
               ) : null}
               <ChevronDown
                 size={14}
-                className={clsx('hidden sm:block', tool === id && 'rotate-180')}
+                className={clsx('hidden xl:block', tool === id && 'rotate-180')}
               />
             </button>
           ))}
@@ -380,7 +351,20 @@ export default function ChatPage() {
             className="chat-tool shrink-0"
           >
             {livePaused ? <Play size={16} /> : <Pause size={16} />}
+            <span className="hidden sm:inline">{livePaused ? 'Resume' : 'Pause'}</span>
           </button>
+        </div>
+        <div className="ledger-streams" role="group" aria-label="Filter by stream">
+          <button type="button" aria-pressed={!selectedStreamId} onClick={() => setSelectedStreamId('')}>
+            All streams
+          </button>
+          {streams.map(s => (
+            <button key={s.id} type="button" aria-pressed={selectedStreamId===s.id}
+              title={s.title || s.videoId} onClick={() => setSelectedStreamId(s.id)}>
+              <i aria-hidden className={streamColor(s.videoId)} />
+              <span className="truncate">{s.title || s.videoId}</span>
+            </button>
+          ))}
         </div>
         <div id="chat-filters" hidden={tool !== 'filters'} className="app-live-chat-controls">
           {' '}
@@ -449,9 +433,6 @@ export default function ChatPage() {
                         <span className="flex min-w-0 items-center gap-2">
                           <SmallAuthorAvatar author={author} />
                           <span className="truncate font-medium">{author.displayName} <small className="text-slate-400">{author.authorChannelId ? '…' + author.authorChannelId.slice(-6) : 'Unresolved'}</small></span>
-                        </span>
-                        <span className="shrink-0 text-xs text-slate-500">
-                          {author._count?.messages ?? 0} messages
                         </span>
                       </button>
                     ))
@@ -553,33 +534,32 @@ export default function ChatPage() {
         </div>
         <ChatFeed
           title="Live Chat"
+          ledger
           live={!livePaused}
           showHeader={false}
           compact
           density="tight"
           messages={visibleMessages}
           onMessageClick={(message) => setSelected(message as MessageRow)}
-          bottomRef={bottomRef}
           bodyRef={feedScrollRef}
           onBodyScroll={handleFeedScroll}
-          className="app-live-chat-feed min-h-0 flex-1 rounded-xl"
+          className={clsx("app-live-chat-feed min-h-0 flex-1 rounded-xl", selectedStreamId && "single-stream")}
           bodyClassName="h-full px-3 py-3 pb-10 sm:px-4"
-          rightLabel={`${visibleMessages.length} shown`}
           emptyText={
-            selectedAuthors.length > 0
+            search ? 'No matching messages in the recent feed' : selectedAuthors.length > 0
               ? 'No live messages from selected users yet'
               : 'No messages found'
           }
           bodyOverlay={
             <>
-              {showJumpToLatest ? (
+              {reading ? (
                 <button
                   type="button"
-                  onClick={followLatest}
+                  onClick={() => { following.current = true; setReading(null); }}
                   className="pointer-events-auto absolute bottom-4 left-1/2 inline-flex -translate-x-1/2 items-center gap-2 rounded-full border border-blue-400/30 bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-lg shadow-blue-950/40 transition hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-300"
                 >
                   <ArrowDown size={14} />
-                  {unseenMessages > 0 ? `${unseenMessages} new` : 'Latest'}
+                  Latest
                 </button>
               ) : null}
             </>

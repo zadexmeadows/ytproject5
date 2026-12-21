@@ -63,6 +63,7 @@ interface ChatFeedProps {
   density?: 'normal' | 'tight';
   live?: boolean;
   showHeader?: boolean;
+  ledger?: boolean;
   bodyOverlay?: React.ReactNode;
   rightLabel?: string | undefined;
   emptyText?: string;
@@ -84,6 +85,7 @@ export function ChatFeed({
   density = 'tight',
   live = false,
   showHeader = true,
+  ledger = false,
   bodyOverlay,
   rightLabel,
   emptyText = 'No messages found',
@@ -158,6 +160,11 @@ export function ChatFeed({
           bodyClassName,
         )}
       >
+        {ledger && (
+          <div className="ledger-head" aria-hidden="true">
+            <span>Time</span><span>Stream</span><span className="col-span-2">User</span><span>Message</span>
+          </div>
+        )}
         {messages.length > 0 && groupByOrderWindow ? (
           <OrderWindowGroupedMessages
             messages={messages}
@@ -600,6 +607,7 @@ function ChatMessageItem({
   return (
     <Component
       data-message-id={message.id}
+      data-kind={messageType}
       aria-current={highlighted ? 'true' : undefined}
       type={onClick ? 'button' : undefined}
       onClick={onClick}
@@ -933,7 +941,7 @@ const streamColors = [
 ];
 
 // Use the video ID so filtering, reordering and renaming keep the same color.
-function streamColor(key: string) {
+export function streamColor(key: string) {
   let hash = 0;
   for (const char of key) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
   return streamColors[hash % streamColors.length];
